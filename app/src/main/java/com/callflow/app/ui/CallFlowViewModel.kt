@@ -1,6 +1,9 @@
 package com.callflow.app.ui
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.callflow.app.data.ForwardingRepository
@@ -31,23 +34,22 @@ class CallFlowViewModel(app: Application) : AndroidViewModel(app) {
     private val _sims = MutableStateFlow<List<SimInfo>>(emptyList())
     val sims: StateFlow<List<SimInfo>> = _sims.asStateFlow()
 
-    var state: OperationState = OperationState.IDLE
+    // All UI-facing state is Compose snapshot state, so every change
+    // recomposes immediately — no manual tick/invalidation needed.
+    var state by mutableStateOf(OperationState.IDLE)
         private set
-    var pendingAction: PendingAction = PendingAction.DISABLE_ALL
+    var pendingAction by mutableStateOf(PendingAction.DISABLE_ALL)
         private set
-    var selectedSim: SimInfo? = null
+    var selectedSim by mutableStateOf<SimInfo?>(null)
         private set
-    var simChoices: List<SimInfo> = emptyList()
+    var simChoices by mutableStateOf<List<SimInfo>>(emptyList())
         private set
-    var destinationNumber: String = ""
+    var destinationNumber by mutableStateOf("")
         private set
-    var errorMessage: String? = null
+    var errorMessage by mutableStateOf<String?>(null)
         private set
 
-    // Compose-observable tick: bumped on every state change.
-    private val _uiTick = MutableStateFlow(0)
-    val uiTick: StateFlow<Int> = _uiTick.asStateFlow()
-    private fun transition(to: OperationState) { state = to; _uiTick.value++ }
+    private fun transition(to: OperationState) { state = to }
 
     fun refreshSims() {
         viewModelScope.launch {
@@ -57,7 +59,7 @@ class CallFlowViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun onDestinationChanged(value: String) { destinationNumber = value; _uiTick.value++ }
+    fun onDestinationChanged(value: String) { destinationNumber = value }
 
     fun onEnableClicked(requestedSlot: Int? = null) = begin(PendingAction.ENABLE, requestedSlot)
 

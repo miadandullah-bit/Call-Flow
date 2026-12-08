@@ -20,9 +20,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.callflow.app.data.SimForwardingRecord
@@ -34,22 +36,27 @@ import java.util.Date
 @Composable
 fun DashboardScreen(vm: CallFlowViewModel) {
     val records by vm.records.collectAsState()
-    @Suppress("UNUSED_EXPRESSION") vm.uiTick.collectAsState().value // recompose on state changes
 
     Scaffold(topBar = { TopAppBar(title = { Text("Call Flow") }) }) { padding ->
-        LazyColumn(
+        Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                OutlinedTextField(
-                    value = vm.destinationNumber,
-                    onValueChange = vm::onDestinationChanged,
-                    label = { Text("Forward calls to this number") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            // Kept OUTSIDE the LazyColumn on purpose: a text field inside a
+            // lazy item can lose focus/state when the keyboard resizes the
+            // window, which made typing impossible.
+            OutlinedTextField(
+                value = vm.destinationNumber,
+                onValueChange = vm::onDestinationChanged,
+                label = { Text("Forward calls to this number") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             if (records.isEmpty()) {
                 item { Text("No SIM detected. Grant phone permission, or insert a SIM.", style = MaterialTheme.typography.bodyMedium) }
             }
@@ -63,6 +70,7 @@ fun DashboardScreen(vm: CallFlowViewModel) {
                 Button(onClick = { vm.onDisableClicked() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Disable All Forwarding")
                 }
+            }
             }
         }
     }
