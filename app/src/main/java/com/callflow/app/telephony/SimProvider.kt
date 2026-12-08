@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
@@ -44,8 +45,7 @@ class SimProvider(context: Context) {
     fun defaultOutgoingSlot(sims: List<SimInfo>): Int? {
         if (!hasPhoneStatePermission()) return null
         val handle: PhoneAccountHandle = runCatching {
-            @Suppress("DEPRECATION")
-            telecomManager.defaultOutgoingPhoneAccount
+            telecomManager.getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL)
         }.getOrNull() ?: return null
         val subId = handle.id.toIntOrNull() ?: return null
         return sims.firstOrNull { it.subscriptionId == subId }?.slotIndex
