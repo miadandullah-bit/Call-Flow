@@ -34,6 +34,24 @@ class CallFlowViewModel(app: Application) : AndroidViewModel(app) {
     private val _sims = MutableStateFlow<List<SimInfo>>(emptyList())
     val sims: StateFlow<List<SimInfo>> = _sims.asStateFlow()
 
+    private val _history = MutableStateFlow<List<com.callflow.app.data.HistoryEntry>>(emptyList())
+    val history: StateFlow<List<com.callflow.app.data.HistoryEntry>> = _history.asStateFlow()
+
+    private val _savedNumbers = MutableStateFlow<List<String>>(emptyList())
+    val savedNumbers: StateFlow<List<String>> = _savedNumbers.asStateFlow()
+
+    var dynamicColor by mutableStateOf(true)
+        private set
+    var darkMode by mutableStateOf("SYSTEM")
+        private set
+
+    init {
+        viewModelScope.launch { repository.history.collect { _history.value = it } }
+        viewModelScope.launch { repository.savedNumbers.collect { _savedNumbers.value = it } }
+        viewModelScope.launch { repository.dynamicColor.collect { dynamicColor = it } }
+        viewModelScope.launch { repository.darkMode.collect { darkMode = it } }
+    }
+
     // All UI-facing state is Compose snapshot state, so every change
     // recomposes immediately — no manual tick/invalidation needed.
     var state by mutableStateOf(OperationState.IDLE)
@@ -64,6 +82,29 @@ class CallFlowViewModel(app: Application) : AndroidViewModel(app) {
     fun onEnableClicked(requestedSlot: Int? = null) = begin(PendingAction.ENABLE, requestedSlot)
 
     fun onDisableClicked(requestedSlot: Int? = null) = begin(PendingAction.DISABLE_ALL, requestedSlot)
+
+    fun onCheckStatusClicked(requestedSlot: Int? = null) = begin(PendingAction.CHECK_STATUS, requestedSlot)
+
+    fun onSaveCurrentNumber() {
+        val n = destinationNumber.trim()
+        if (n.isNotEmpty()) viewModelScope.launch { repository.addSavedNumber(n) }
+    }
+
+    fun onRemoveSavedNumber(number: String) {
+        viewModelScope.launch { repository.removeSavedNumber(number) }
+    }
+
+    fun onClearHistory() {
+        viewModelScope.launch { repository.clearHistory() }
+    }
+
+    fun onDynamicColorChanged(enabled: Boolean) {
+        viewModelScope.launch { repository.setDynamicColor(enabled) }
+    }
+
+    fun onDarkModeChanged(mode: String) {
+        viewModelScope.launch { repository.setDarkMode(mode) }
+    }
 
     private fun begin(action: PendingAction, requestedSlot: Int?) {
         if (state == OperationState.PROCESSING) return
@@ -98,17 +139,26 @@ class CallFlowViewModel(app: Application) : AndroidViewModel(app) {
                     errorMessage = e.message; transition(OperationState.FAILED); return
                 }
             PendingAction.DISABLE_ALL -> MmiCodes.DISABLE_ALL_FORWARDING
+            PendingAction.CHECK_STATUS -> MmiCodes.STATUS_QUERY
         }
         when (val result = executor.execute(getApplication(), code, sim)) {
             is MmiResult.Submitted -> {
                 viewModelScope.launch {
+                    val existing = _records.value.firstOrNull { it.subscriptionId == sim.subscriptionId }
                     repository.recordOperation(
                         sim = sim,
-                        operation = if (pendingAction == PendingAction.ENABLE) "Enable Forwarding" else "Disable All Forwarding",
+                        operation = when (pendingAction) {
+                            PendingAction.ENABLE -> "Enable Forwarding"
+                            PendingAction.DISABLE_ALL -> "Disable All Forwarding"
+                            PendingAction.CHECK_STATUS -> "Check Status"
+                        },
                         mmiCode = code,
                         destinationNumber = if (pendingAction == PendingAction.ENABLE) destinationNumber else null,
-                        // Submitted is NOT verified: status stays UNKNOWN.
-                        status = ForwardingStatus.UNKNOWN,
+                        // Submitted is NOT verified: a check keeps the known
+                        // status, enable/disable stay UNKNOWN until verified.
+                        status = if (pendingAction == PendingAction.CHECK_STATUS)
+                            existing?.lastKnownStatus ?: ForwardingStatus.UNKNOWN
+                        else ForwardingStatus.UNKNOWN,
                         verification = VerificationStatus.PENDING_VERIFICATION,
                     )
                     _records.value = repository.records.first()
