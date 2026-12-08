@@ -92,7 +92,7 @@ fun SettingsScreen(vm: CallFlowViewModel) {
         Text("About", style = MaterialTheme.typography.titleLarge)
         Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Call Flow v1.1.0", style = MaterialTheme.typography.titleSmall)
+                Text("Call Flow v1.1.1", style = MaterialTheme.typography.titleSmall)
                 Text("Codes used: enable **21*<number>#, disable all ${MmiCodes.DISABLE_ALL_FORWARDING}, status ${MmiCodes.STATUS_QUERY}.", style = MaterialTheme.typography.bodyMedium)
                 Text("Call Flow only submits the code — your carrier confirms the result in the dialer, so a submitted request is shown as “Pending Verification”, never as fake success.", style = MaterialTheme.typography.bodyMedium)
             }
